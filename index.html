@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Skycast · Real-time Weather</title>
+<meta name="description" content="Real-time weather with hourly & 7-day forecast, AQI, sunrise/sunset and live animated backgrounds." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="dark" data-condition="clear-day">
+
+<div class="bg-stars" id="bgStars"></div>
+<div class="bg-rain"  id="bgRain"></div>
+<div class="bg-snow"  id="bgSnow"></div>
+
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="logo">
+      <i class="fa-solid fa-cloud-sun"></i>
+      <span>Skycast</span>
+    </div>
+
+    <div class="search-wrap">
+      <i class="fa-solid fa-magnifying-glass search-ic"></i>
+      <input id="searchInput" type="text" placeholder="Search any city, or tap the mic and just say it…" autocomplete="off"/>
+      <button id="micBtn" class="icon-btn" title="Search by voice">
+        <i class="fa-solid fa-microphone"></i>
+      </button>
+      <button id="geoBtn" class="icon-btn" title="Use my location">
+        <i class="fa-solid fa-location-crosshairs"></i>
+      </button>
+      <div id="suggestBox" class="suggest"></div>
+    </div>
+
+    <div class="actions">
+      <button id="unitBtn" class="pill" title="Toggle units">
+        <span class="active">°C</span><span>/</span><span>°F</span>
+      </button>
+      <button id="compareBtn" class="icon-btn" title="Compare favorite cities">
+        <i class="fa-solid fa-scale-balanced"></i>
+      </button>
+      <button id="shareBtn" class="icon-btn" title="Share as image card">
+        <i class="fa-solid fa-share-nodes"></i>
+      </button>
+      <button id="themeBtn" class="icon-btn" title="Toggle theme">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Voice / share feedback toasts -->
+  <div id="voiceToast" class="voice-toast"><span class="dot"></span><span id="voiceToastText">Listening…</span></div>
+  <div id="shareToast" class="share-toast">Card ready!</div>
+
+  <!-- Smart weather alerts -->
+  <div id="alertsBar" class="alerts-bar"></div>
+
+  <!-- Recent searches -->
+  <div id="recentBar" class="recent-bar"></div>
+
+  <!-- Favorites -->
+  <div id="favoritesBar" class="favorites-bar"></div>
+
+  <!-- State -->
+  <div id="loader" class="loader hidden">
+    <div class="spinner"></div><span>Fetching live weather…</span>
+  </div>
+  <div id="errorBox" class="errorbox hidden"></div>
+
+  <!-- Main -->
+  <main id="mainContent" class="hidden">
+
+    <section class="hero glass">
+      <div class="hero-left">
+        <div class="loc">
+          <i class="fa-solid fa-location-dot"></i>
+          <h1 id="cityName">—</h1>
+          <button id="favBtn" class="fav-btn" title="Save to favorites">
+            <i class="fa-regular fa-star"></i>
+          </button>
+        </div>
+        <div class="now-time" id="nowTime">—</div>
+        <div class="temp-wrap">
+          <span class="temp" id="tempNow">--</span>
+          <span class="unit" id="tempUnit">°C</span>
+        </div>
+        <div class="cond" id="condText">—</div>
+        <div class="feels">Feels like <span id="feelsLike">—</span></div>
+      </div>
+      <div class="hero-right">
+        <div class="big-icon" id="bigIcon"><i class="fa-solid fa-cloud-sun"></i></div>
+      </div>
+    </section>
+
+    <section class="tiles">
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-droplet"></i></div>
+        <div><div class="tile-label">Humidity</div><div class="tile-val" id="humidity">—</div></div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-wind"></i></div>
+        <div><div class="tile-label">Wind</div><div class="tile-val" id="wind">—</div></div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-gauge-high"></i></div>
+        <div><div class="tile-label">Pressure</div><div class="tile-val" id="pressure">—</div></div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-sun"></i></div>
+        <div><div class="tile-label">UV Index</div><div class="tile-val" id="uv">—</div></div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-smog"></i></div>
+        <div><div class="tile-label">Air Quality</div><div class="tile-val" id="aqi">—</div></div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic"><i class="fa-solid fa-sun-plant-wilt"></i></div>
+        <div>
+          <div class="tile-label">Sunrise / Sunset</div>
+          <div class="tile-val small"><span id="sunrise">—</span><br><span id="sunset">—</span></div>
+        </div>
+      </div>
+      <div class="tile glass">
+        <div class="tile-ic" id="moonIcon">🌔</div>
+        <div>
+          <div class="tile-label" id="moonPhaseLabel">Moon Phase</div>
+          <div class="tile-val small" id="moonAge">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card glass">
+      <div class="card-head">
+        <h3><i class="fa-solid fa-clock"></i> Next 24 Hours</h3>
+      </div>
+      <div class="hourly-scroll" id="hourly"></div>
+    </section>
+
+    <div class="grid-2">
+      <div class="card glass">
+        <div class="card-head">
+          <h3><i class="fa-solid fa-calendar-days"></i> <span id="dailyTitle">7-Day Forecast</span></h3>
+          <button id="forecastLenBtn" class="pill small-pill" title="Toggle forecast length">
+            <span class="active">7d</span><span>/</span><span>16d</span>
+          </button>
+        </div>
+        <div class="daily" id="daily"></div>
+      </div>
+      <div class="card glass">
+        <div class="card-head"><h3><i class="fa-solid fa-chart-line"></i> Temperature Trend</h3></div>
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+
+    <section class="card glass">
+      <div class="card-head">
+        <h3><i class="fa-solid fa-satellite-dish"></i> Live Radar</h3>
+        <div class="radar-controls">
+          <span id="radarTime" class="radar-time">—</span>
+          <button id="radarPlayBtn" class="icon-btn small-icon-btn" title="Play/pause radar animation">
+            <i class="fa-solid fa-play"></i>
+          </button>
+        </div>
+      </div>
+      <div id="radarMap"></div>
+      <div class="radar-legend">Precipitation radar via <a href="https://www.rainviewer.com" target="_blank">RainViewer</a> · updates every ~10 min</div>
+    </section>
+
+    <footer class="foot">
+      Powered by <a href="https://open-meteo.com" target="_blank">Open-Meteo</a> · No API key required
+    </footer>
+  </main>
+</div>
+
+<!-- Compare favorites modal -->
+<div id="compareModal" class="compare-modal hidden">
+  <div class="compare-panel glass">
+    <div class="compare-head">
+      <h3><i class="fa-solid fa-scale-balanced"></i> Compare Cities</h3>
+      <button id="compareCloseBtn" class="icon-btn" title="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="compareGrid" class="compare-grid"></div>
+    <div id="compareEmpty" class="compare-empty hidden">
+      Star a few cities from the search results to compare them side by side.
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
