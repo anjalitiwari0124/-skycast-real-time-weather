@@ -1,6 +1,6 @@
 /* ===== Skycast — vanilla JS weather app using Open-Meteo ===== */
 const $ = id => document.getElementById(id);
-
+ 
 const STATE = {
   unit:    localStorage.getItem('sc_unit')   || 'celsius',
   theme:   localStorage.getItem('sc_theme')  || 'dark',
@@ -10,7 +10,7 @@ const STATE = {
   dismissedAlerts: JSON.parse(sessionStorage.getItem('sc_dismissed_alerts') || '[]'),
   current: null,
 };
-
+ 
 /* WMO code map */
 const WMO = {
   0:  {l:'Clear sky',        i:'fa-sun',                 g:'clear'},
@@ -48,11 +48,11 @@ const wmo = (code, isDay=true) => {
   if ((code===1||code===2) && !isDay) return {...w, i:'fa-cloud-moon'};
   return w;
 };
-
+ 
 const toF = c => Math.round(c * 9/5 + 32);
 const fmtTemp = c => STATE.unit==='celsius' ? `${Math.round(c)}°` : `${toF(c)}°`;
 const fmtTempFull = c => STATE.unit==='celsius' ? `${Math.round(c)}°C` : `${toF(c)}°F`;
-
+ 
 const aqiLevel = v => {
   if (v==null) return ['—','#888'];
   if (v<=50)  return [`${v} · Good`,           '#7be37b'];
@@ -62,7 +62,7 @@ const aqiLevel = v => {
   if (v<=300) return [`${v} · Very Unhealthy`, '#c084fc'];
   return [`${v} · Hazardous`, '#a83232'];
 };
-
+ 
 /* ===== INIT ===== */
 window.addEventListener('DOMContentLoaded', () => {
   applyTheme();
@@ -76,31 +76,31 @@ window.addEventListener('DOMContentLoaded', () => {
   if (last) fetchWeatherByCoords(last);
   else      geocodeAndLoad('Delhi');
 });
-
+ 
 /* ===== EVENTS ===== */
 function bindEvents(){
   const input = $('searchInput');
   const sug   = $('suggestBox');
   let t;
-
+ 
   input.addEventListener('input', e => {
     clearTimeout(t);
     const q = e.target.value.trim();
     if (!q){ sug.classList.remove('show'); sug.innerHTML=''; return; }
     t = setTimeout(() => suggest(q), 280);
   });
-
+ 
   input.addEventListener('keydown', e => {
     if (e.key==='Enter' && input.value.trim()){
       sug.classList.remove('show');
       geocodeAndLoad(input.value.trim());
     }
   });
-
+ 
   document.addEventListener('click', e => {
     if (!e.target.closest('.search-wrap')) sug.classList.remove('show');
   });
-
+ 
   $('geoBtn').addEventListener('click',  useGeolocation);
   $('unitBtn').addEventListener('click', toggleUnit);
   $('themeBtn').addEventListener('click',toggleTheme);
@@ -113,7 +113,7 @@ function bindEvents(){
   $('forecastLenBtn').addEventListener('click', toggleForecastLength);
   $('radarPlayBtn').addEventListener('click', toggleRadarPlay);
 }
-
+ 
 /* ===== SUGGESTIONS ===== */
 async function suggest(q){
   try{
@@ -136,12 +136,12 @@ async function suggest(q){
     }));
   }catch(e){ /* silent */ }
 }
-
+ 
 /* ===== VOICE SEARCH ===== */
 const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognizer = null;
 let isListening = false;
-
+ 
 function initVoiceSearch(){
   if (!SpeechRecognitionAPI){
     $('micBtn').style.display = 'none';
@@ -151,13 +151,13 @@ function initVoiceSearch(){
   recognizer.lang = 'en-US';
   recognizer.interimResults = true;
   recognizer.maxAlternatives = 1;
-
+ 
   recognizer.onstart = () => {
     isListening = true;
     $('micBtn').classList.add('listening');
     showVoiceToast('Listening… try "weather in Tokyo"');
   };
-
+ 
   recognizer.onresult = e => {
     const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
     showVoiceToast(`"${transcript}"`);
@@ -172,25 +172,34 @@ function initVoiceSearch(){
       }
     }
   };
-
+ 
   recognizer.onerror = e => {
-    showVoiceToast(e.error === 'not-allowed' ? 'Mic permission denied' : "Didn't catch that — try again");
+    console.error('Speech recognition error:', e.error);
+    const messages = {
+      'not-allowed': 'Mic permission denied — check your browser\'s site settings',
+      'audio-capture': 'No microphone found — check your device',
+      'no-speech': 'No speech detected — try again',
+      'network': 'Voice search needs an internet connection to Google\'s speech service',
+      'aborted': 'Voice search stopped',
+      'service-not-allowed': 'Speech service blocked — check browser flags/extensions',
+    };
+    showVoiceToast(messages[e.error] || `Voice search error: ${e.error}`);
   };
-
+ 
   recognizer.onend = () => {
     isListening = false;
     $('micBtn').classList.remove('listening');
     setTimeout(hideVoiceToast, 1800);
   };
 }
-
+ 
 function toggleVoiceSearch(){
   if (!recognizer) return;
   if (isListening){ recognizer.stop(); return; }
   hideError();
   try{ recognizer.start(); }catch(e){ /* already running */ }
 }
-
+ 
 /* Strip filler phrases so "what's the weather like in San Francisco" -> "San Francisco" */
 function parseCityFromSpeech(text){
   let t = text.trim().toLowerCase();
@@ -202,7 +211,7 @@ function parseCityFromSpeech(text){
   if (!t) return null;
   return t.replace(/\b\w/g, c => c.toUpperCase());
 }
-
+ 
 function showVoiceToast(msg){
   const el = $('voiceToast');
   $('voiceToastText').textContent = msg;
@@ -211,7 +220,7 @@ function showVoiceToast(msg){
 function hideVoiceToast(){
   if (!isListening) $('voiceToast').classList.remove('show');
 }
-
+ 
 /* ===== GEOCODE BY NAME ===== */
 async function geocodeAndLoad(name){
   showLoader(true); hideError();
@@ -223,7 +232,7 @@ async function geocodeAndLoad(name){
     fetchWeatherByCoords({lat:c.latitude, lon:c.longitude, name:c.name, country:c.country, admin:c.admin1});
   }catch(e){ showError(e.message); showLoader(false); }
 }
-
+ 
 /* ===== GEOLOCATION ===== */
 function useGeolocation(){
   if (!navigator.geolocation) return showError('Geolocation not supported by your browser.');
@@ -240,7 +249,7 @@ function useGeolocation(){
     }
   }, () => { showError('Location permission denied.'); showLoader(false); });
 }
-
+ 
 /* ===== MAIN FETCH ===== */
 async function fetchWeatherByCoords({lat,lon,name,country,admin}){
   showLoader(true); hideError();
@@ -251,19 +260,19 @@ async function fetchWeatherByCoords({lat,lon,name,country,admin}){
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max`
       + `&timezone=auto&forecast_days=16&temperature_unit=celsius&wind_speed_unit=kmh`;
     const aq = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi&timezone=auto`;
-
+ 
     const fetchJson = async (url) => {
       const r = await fetch(url);
       const data = await r.json();
       if (!r.ok || data.error) throw new Error(data.reason || `API request failed (${r.status})`);
       return data;
     };
-
+ 
     const [w, a] = await Promise.all([
       fetchJson(fc),
       fetchJson(aq).catch(() => null)
     ]);
-
+ 
     STATE.current = {lat, lon, name, country, admin, w, a};
     render();
     pushRecent({lat, lon, name, country, admin});
@@ -277,16 +286,16 @@ async function fetchWeatherByCoords({lat,lon,name,country,admin}){
     showLoader(false);
   }
 }
-
+ 
 /* ===== RENDER ===== */
 function render(){
   const {w, a, name, country, admin, lat, lon} = STATE.current;
   const cur   = w.current;
   const today = w.daily;
   const meta  = wmo(cur.weather_code, !!cur.is_day);
-
+ 
   $('mainContent').classList.remove('hidden');
-
+ 
   /* Hero */
   $('cityName').textContent  = [name, admin, country].filter(Boolean).join(', ');
   $('nowTime').textContent   = new Date(cur.time).toLocaleString(undefined,{weekday:'long',hour:'2-digit',minute:'2-digit'});
@@ -296,27 +305,27 @@ function render(){
   $('feelsLike').textContent = fmtTempFull(cur.apparent_temperature);
   $('bigIcon').innerHTML     = `<i class="fa-solid ${meta.i}"></i>`;
   updateFavButton();
-
+ 
   /* Tiles */
   $('humidity').textContent = `${cur.relative_humidity_2m}%`;
   $('wind').textContent     = `${Math.round(cur.wind_speed_10m)} km/h`;
   $('pressure').textContent = `${Math.round(cur.pressure_msl)} hPa`;
   $('uv').textContent       = (cur.uv_index ?? 0).toFixed(1);
-
+ 
   const aqiVal = a?.current?.us_aqi;
   if (aqiVal != null){
     const [text, color] = aqiLevel(aqiVal);
     $('aqi').textContent = text;
     $('aqi').style.color = color;
   } else { $('aqi').textContent = '—'; }
-
+ 
   const fmt = d => d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   $('sunrise').innerHTML = `↑ ${fmt(new Date(today.sunrise[0]))}`;
   $('sunset').innerHTML  = `↓ ${fmt(new Date(today.sunset[0]))}`;
-
+ 
   /* Moon */
   renderMoonTile();
-
+ 
   /* Hourly */
   const now = new Date(cur.time);
   let idx = w.hourly.time.findIndex(t => new Date(t) >= new Date(now.getTime() - 30*60*1000));
@@ -328,9 +337,9 @@ function render(){
   const pops  = slice(w.hourly.precipitation_probability);
   const days  = slice(w.hourly.is_day);
   const winds = slice(w.hourly.wind_speed_10m);
-
+ 
   const hrLabel = h => h===0?'12 AM':h<12?`${h} AM`:h===12?'12 PM':`${h-12} PM`;
-
+ 
   $('hourly').innerHTML = times.map((time, i) => {
     const m = wmo(codes[i], !!days[i]);
     const hr = new Date(time).getHours();
@@ -341,23 +350,23 @@ function render(){
       <div class="pop">${pops[i]||0}% <i class="fa-solid fa-droplet" style="font-size:9px"></i></div>
     </div>`;
   }).join('');
-
+ 
   /* Daily (7 or 16 days) */
   renderDaily(today);
-
+ 
   /* Chart */
   drawTempChart(temps, times);
-
+ 
   /* Background */
   applyCondition(meta.g, !!cur.is_day);
-
+ 
   /* Smart weather alerts */
   renderAlerts({ cur, today, hourlyTimes: times, hourlyCodes: codes, hourlyWinds: winds, hourlyPops: pops, aqiVal });
-
+ 
   /* Radar map */
   initRadarMap(lat, lon);
 }
-
+ 
 /* ===== DAILY FORECAST (7 / 16 day toggle) ===== */
 function renderDaily(today){
   const days = STATE.forecastDays === '16' ? 16 : 7;
@@ -386,7 +395,7 @@ function applyForecastLenUI(){
   [...btn.querySelectorAll('span')].forEach(s=>s.classList.remove('active'));
   btn.children[STATE.forecastDays==='7'?0:2].classList.add('active');
 }
-
+ 
 /* ===== MOON PHASE (computed locally — no API dependency) ===== */
 const MOON_PHASES = [
   { max: 0.02, emoji: '🌑', label: 'New Moon' },
@@ -402,7 +411,7 @@ const MOON_PHASES = [
 const SYNODIC_MONTH_DAYS = 29.53058867;
 /* Known new moon reference: 6 Jan 2000, 18:14 UTC */
 const KNOWN_NEW_MOON_UTC = Date.UTC(2000, 0, 6, 18, 14, 0);
-
+ 
 function getMoonPhaseFraction(date){
   const diffDays = (date.getTime() - KNOWN_NEW_MOON_UTC) / 86400000;
   let phase = (diffDays % SYNODIC_MONTH_DAYS) / SYNODIC_MONTH_DAYS;
@@ -421,7 +430,7 @@ function renderMoonTile(){
   $('moonPhaseLabel').textContent = info.label;
   $('moonAge').textContent = `Day ${ageDays} of ${Math.round(SYNODIC_MONTH_DAYS)}`;
 }
-
+ 
 /* ===== CHART ===== */
 function drawTempChart(temps, times){
   const canvas = $('tempChart');
@@ -433,12 +442,12 @@ function drawTempChart(temps, times){
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
-
+ 
   const data = temps.map(v => STATE.unit==='celsius' ? v : toF(v));
   const min = Math.min(...data), max = Math.max(...data), range = max-min || 1;
   const padL=40, padR=12, padT=20, padB=30;
   const CW=W-padL-padR, CH=H-padT-padB;
-
+ 
   /* gridlines */
   ctx.strokeStyle='rgba(255,255,255,.1)'; ctx.lineWidth=1;
   ctx.font='11px Outfit'; ctx.fillStyle='rgba(255,255,255,.55)';
@@ -447,10 +456,10 @@ function drawTempChart(temps, times){
     ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke();
     ctx.fillText(`${Math.round(max-(range/4)*i)}°`, 4, y+4);
   }
-
+ 
   /* points */
   const pts = data.map((v,i)=>[padL+(CW*(i/(data.length-1))), padT+CH-((v-min)/range)*CH]);
-
+ 
   /* gradient fill */
   const grad = ctx.createLinearGradient(0,padT,0,padT+CH);
   grad.addColorStop(0,'rgba(255,210,125,.5)');
@@ -461,12 +470,12 @@ function drawTempChart(temps, times){
   ctx.lineTo(pts[pts.length-1][0], padT+CH);
   ctx.closePath();
   ctx.fillStyle=grad; ctx.fill();
-
+ 
   /* line */
   ctx.beginPath(); ctx.strokeStyle='#ffd27d'; ctx.lineWidth=2.5;
   pts.forEach((p,i)=>i===0?ctx.moveTo(p[0],p[1]):ctx.lineTo(p[0],p[1]));
   ctx.stroke();
-
+ 
   /* dots + labels every 4 */
   pts.forEach((p,i)=>{
     if (i%4!==0 && i!==pts.length-1) return;
@@ -476,7 +485,7 @@ function drawTempChart(temps, times){
     ctx.fillStyle='rgba(255,255,255,.65)'; ctx.fillText(lbl, p[0]-8, H-8);
   });
 }
-
+ 
 /* ===== BACKGROUND ===== */
 function applyCondition(group, isDay){
   const cond = group==='clear' ? (isDay?'clear-day':'clear-night') : group;
@@ -485,11 +494,11 @@ function applyCondition(group, isDay){
   $('bgRain').classList.toggle('on',  group==='rain'||group==='thunder');
   $('bgSnow').classList.toggle('on',  group==='snow');
 }
-
+ 
 /* ===== FAVORITES ===== */
 function favKey(loc){ return `${loc.name}|${loc.country||''}|${loc.admin||''}`; }
 function isFavorite(loc){ return STATE.favorites.some(f => favKey(f) === favKey(loc)); }
-
+ 
 function toggleFavorite(){
   if (!STATE.current) return;
   const { name, country, admin, lat, lon } = STATE.current;
@@ -503,7 +512,7 @@ function toggleFavorite(){
   updateFavButton();
   renderFavorites();
 }
-
+ 
 function updateFavButton(){
   if (!STATE.current) return;
   const { name, country, admin } = STATE.current;
@@ -512,7 +521,7 @@ function updateFavButton(){
   btn.classList.toggle('active', active);
   btn.innerHTML = `<i class="fa-${active ? 'solid' : 'regular'} fa-star"></i>`;
 }
-
+ 
 function renderFavorites(){
   const bar = $('favoritesBar');
   if (!STATE.favorites.length){ bar.innerHTML = ''; return; }
@@ -539,7 +548,7 @@ function renderFavorites(){
     });
   });
 }
-
+ 
 /* ===== COMPARE FAVORITES ===== */
 function openCompare(){
   $('compareModal').classList.remove('hidden');
@@ -560,7 +569,7 @@ async function loadCompareData(){
   grid.innerHTML = STATE.favorites.map(() =>
     `<div class="compare-card"><div class="loader" style="padding:30px 0"><div class="spinner"></div></div></div>`
   ).join('');
-
+ 
   const results = await Promise.all(STATE.favorites.map(async (loc) => {
     try{
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}`
@@ -571,7 +580,7 @@ async function loadCompareData(){
       return { loc, cur: d.current };
     }catch(e){ return { loc, cur: null }; }
   }));
-
+ 
   grid.innerHTML = results.map(({loc, cur}, i) => {
     if (!cur){
       return `<div class="compare-card">
@@ -595,7 +604,7 @@ async function loadCompareData(){
       </div>
     </div>`;
   }).join('');
-
+ 
   grid.querySelectorAll('.cc-remove').forEach(btn => {
     btn.addEventListener('click', () => {
       STATE.favorites.splice(+btn.dataset.i, 1);
@@ -613,7 +622,7 @@ async function loadCompareData(){
     });
   });
 }
-
+ 
 /* ===== SMART WEATHER ALERTS =====
    Open-Meteo (free, keyless) doesn't provide official government alert
    feeds, so these are threshold-based alerts computed from the live
@@ -621,28 +630,28 @@ async function loadCompareData(){
 function computeAlerts({ cur, today, hourlyCodes, hourlyWinds, hourlyPops, aqiVal }){
   const alerts = [];
   const push = (id, level, icon, title, text) => alerts.push({ id, level, icon, title, text });
-
+ 
   // Thunderstorm (current or next 6 hours)
   const nextCodes = hourlyCodes.slice(0, 6);
   if ([95,96,99].includes(cur.weather_code) || nextCodes.some(c => [95,96,99].includes(c))){
     push('thunder', 'warning', 'fa-cloud-bolt', 'Thunderstorm Warning', 'Thunderstorms expected in the next few hours. Avoid open areas and unplug sensitive electronics.');
   }
-
+ 
   // Heat
   const maxTemp = today.temperature_2m_max?.[0] ?? cur.temperature_2m;
   if (maxTemp >= 42) push('heat-w','warning','fa-temperature-high','Extreme Heat Warning','Dangerously high temperatures expected. Stay hydrated and avoid prolonged sun exposure.');
   else if (maxTemp >= 37) push('heat-a','advisory','fa-temperature-high','Heat Advisory','Very hot conditions today — take breaks in shade and drink plenty of water.');
-
+ 
   // Cold
   const minTemp = today.temperature_2m_min?.[0] ?? cur.temperature_2m;
   if (minTemp <= -15) push('cold-w','warning','fa-temperature-low','Extreme Cold Warning','Dangerously low temperatures expected. Limit time outdoors and dress in layers.');
   else if (minTemp <= 0 && cur.wind_speed_10m >= 20) push('cold-a','advisory','fa-wind','Wind Chill Advisory','Cold combined with wind will make it feel much colder than the air temperature.');
-
+ 
   // Wind
   const maxWind = Math.max(cur.wind_speed_10m || 0, ...(hourlyWinds || []));
   if (maxWind >= 60) push('wind-w','warning','fa-wind','High Wind Warning','Damaging winds possible — secure loose outdoor objects.');
   else if (maxWind >= 40) push('wind-a','watch','fa-wind','Wind Advisory','Gusty winds expected — take care with high-sided vehicles and outdoor furniture.');
-
+ 
   // Heavy precipitation
   const heavyRainCodes = [65,82,67];
   const heavySnowCodes = [75,86];
@@ -652,19 +661,19 @@ function computeAlerts({ cur, today, hourlyCodes, hourlyWinds, hourlyPops, aqiVa
   } else if (heavyRainCodes.includes(cur.weather_code) || (maxPop >= 80 && hourlyCodes.some(c=>heavyRainCodes.includes(c)))){
     push('rain-w','watch','fa-cloud-showers-heavy','Heavy Rain Alert','Heavy rainfall expected — watch for localized flooding on roads.');
   }
-
+ 
   // Air quality
   if (aqiVal != null){
     if (aqiVal > 200) push('aqi-w','warning','fa-smog','Hazardous Air Quality Alert','Air quality is hazardous. Avoid outdoor activity, especially for sensitive groups.');
     else if (aqiVal > 150) push('aqi-a','advisory','fa-smog','Unhealthy Air Quality Alert','Air quality is unhealthy — sensitive groups should limit outdoor exertion.');
   }
-
+ 
   // UV
   if ((cur.uv_index ?? 0) >= 8) push('uv-a','advisory','fa-sun','High UV Advisory','UV levels are high — wear sunscreen and sun protection if heading outdoors.');
-
+ 
   return alerts;
 }
-
+ 
 function renderAlerts(data){
   const alerts = computeAlerts(data).filter(a => !STATE.dismissedAlerts.includes(a.id));
   const bar = $('alertsBar');
@@ -679,7 +688,7 @@ function renderAlerts(data){
       <button class="alert-dismiss" data-dismiss="${a.id}"><i class="fa-solid fa-xmark"></i></button>
     </div>
   `).join('') + `<div class="alert-note">Smart alerts generated from live forecast data · not an official government warning</div>`;
-
+ 
   bar.querySelectorAll('[data-dismiss]').forEach(btn => {
     btn.addEventListener('click', () => {
       STATE.dismissedAlerts.push(btn.dataset.dismiss);
@@ -689,14 +698,14 @@ function renderAlerts(data){
     });
   });
 }
-
+ 
 /* ===== RADAR MAP (RainViewer, free & keyless) ===== */
 let radarMap = null, radarLayer = null, radarMarker = null;
 let radarFrames = [], radarIndex = 0, radarTimer = null, radarHost = '';
-
+ 
 async function initRadarMap(lat, lon){
   if (typeof L === 'undefined') return; // Leaflet failed to load (offline, blocked CDN, etc.)
-
+ 
   if (!radarMap){
     radarMap = L.map('radarMap', { zoomControl: true, attributionControl: false }).setView([lat, lon], 6);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
@@ -707,9 +716,9 @@ async function initRadarMap(lat, lon){
     radarMap.setView([lat, lon], radarMap.getZoom());
     radarMarker.setLatLng([lat, lon]);
   }
-
+ 
   if (radarTimer){ clearInterval(radarTimer); radarTimer = null; $('radarPlayBtn').innerHTML = '<i class="fa-solid fa-play"></i>'; }
-
+ 
   try{
     const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
     const data = await res.json();
@@ -721,7 +730,7 @@ async function initRadarMap(lat, lon){
     $('radarTime').textContent = 'Radar unavailable';
   }
 }
-
+ 
 function showRadarFrame(i){
   if (!radarFrames.length || !radarMap) return;
   const frame = radarFrames[i];
@@ -731,7 +740,7 @@ function showRadarFrame(i){
   radarLayer.addTo(radarMap);
   $('radarTime').textContent = new Date(frame.time * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
 }
-
+ 
 function toggleRadarPlay(){
   if (!radarFrames.length) return;
   const btn = $('radarPlayBtn');
@@ -746,7 +755,7 @@ function toggleRadarPlay(){
     }, 700);
   }
 }
-
+ 
 /* ===== SHARE AS IMAGE CARD ===== */
 const GROUP_EMOJI = { clear:'☀️', cloudy:'⛅', rain:'🌧️', snow:'❄️', thunder:'⛈️', fog:'🌫️' };
 const GROUP_GRADIENT = {
@@ -758,14 +767,14 @@ const GROUP_GRADIENT = {
   thunder:       ['#1a1830', '#0f0f22', '#050510'],
   fog:           ['#7a8696', '#424c5e', '#1c2030'],
 };
-
+ 
 function showShareToast(msg){
   const el = $('shareToast');
   el.textContent = msg;
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 2600);
 }
-
+ 
 async function shareCard(){
   if (!STATE.current){ showShareToast('Load a city first'); return; }
   const btn = $('shareBtn');
@@ -773,7 +782,7 @@ async function shareCard(){
   try{
     const blob = await renderShareCard();
     const file = new File([blob], `skycast-${STATE.current.name.replace(/\s+/g,'-').toLowerCase()}.png`, { type:'image/png' });
-
+ 
     if (navigator.canShare && navigator.canShare({ files:[file] })){
       await navigator.share({ files:[file], title:'Skycast Weather', text:`Weather in ${STATE.current.name} right now ☀️` });
       showShareToast('Shared!');
@@ -790,7 +799,7 @@ async function shareCard(){
     btn.classList.remove('busy');
   }
 }
-
+ 
 function renderShareCard(){
   return new Promise(resolve => {
     const { w, cur, meta, name, country, admin } = (() => {
@@ -802,51 +811,51 @@ function renderShareCard(){
     const today = w.daily;
     const cond = meta.g === 'clear' ? (cur.is_day ? 'clear-day' : 'clear-night') : meta.g;
     const [c1, c2, c3] = GROUP_GRADIENT[cond] || GROUP_GRADIENT.cloudy;
-
+ 
     const W = 1080, H = 1350;
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-
+ 
     // Background gradient
     const grad = ctx.createLinearGradient(0, 0, W * 0.3, H);
     grad.addColorStop(0, c1); grad.addColorStop(0.55, c2); grad.addColorStop(1, c3);
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-
+ 
     // Soft glow
     const glow = ctx.createRadialGradient(W*0.8, H*0.08, 0, W*0.8, H*0.08, W*0.6);
     glow.addColorStop(0, 'rgba(255,210,125,.35)'); glow.addColorStop(1, 'rgba(255,210,125,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-
+ 
     // Branding
     ctx.fillStyle = 'rgba(255,255,255,.92)';
     ctx.font = '600 34px Outfit, sans-serif';
     ctx.fillText('☁️  Skycast', 64, 96);
-
+ 
     // City
     ctx.font = '700 52px Outfit, sans-serif';
     ctx.fillText([name, admin, country].filter(Boolean).join(', '), 64, 210);
     ctx.font = '400 26px Outfit, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.7)';
     ctx.fillText(new Date(cur.time).toLocaleString(undefined,{weekday:'long', hour:'2-digit', minute:'2-digit'}), 64, 250);
-
+ 
     // Big emoji
     ctx.font = '220px serif';
     ctx.fillText(GROUP_EMOJI[meta.g] || '🌤️', 64, 520);
-
+ 
     // Temp
     ctx.fillStyle = '#fff';
     ctx.font = '800 200px Outfit, sans-serif';
     const tempStr = STATE.unit === 'celsius' ? `${Math.round(cur.temperature_2m)}°` : `${toF(cur.temperature_2m)}°`;
     ctx.fillText(tempStr, 460, 500);
-
+ 
     ctx.font = '600 40px Outfit, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.fillText(meta.l, 464, 560);
     ctx.font = '400 28px Outfit, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.65)';
     ctx.fillText(`Feels like ${fmtTempFull(cur.apparent_temperature)}`, 464, 600);
-
+ 
     // Stat row
     const stats = [
       ['Humidity', `${cur.relative_humidity_2m}%`],
@@ -864,7 +873,7 @@ function renderShareCard(){
       ctx.fillStyle = '#fff'; ctx.font = '700 40px Outfit, sans-serif';
       ctx.fillText(val, x + 24, y + 92);
     });
-
+ 
     // 3-day mini forecast
     const dayW = (W - 128 - 32) / 4;
     for (let i = 0; i < 4; i++){
@@ -886,16 +895,16 @@ function renderShareCard(){
       ctx.font = '400 24px Outfit, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.55)';
       ctx.fillText(`${lo}°`, x + 20, y + 202);
     }
-
+ 
     // Footer
     ctx.font = '400 22px Outfit, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.45)';
     ctx.fillText('Live data via Open-Meteo · skycast', 64, H - 48);
-
+ 
     canvas.toBlob(blob => resolve(blob), 'image/png');
   });
 }
-
+ 
 function roundRect(ctx, x, y, w, h, r){
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -905,7 +914,7 @@ function roundRect(ctx, x, y, w, h, r){
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-
+ 
 /* ===== UNIT / THEME ===== */
 function applyUnitUI(){
   const btn = $('unitBtn');
@@ -928,7 +937,7 @@ function toggleTheme(){
   localStorage.setItem('sc_theme', STATE.theme);
   applyTheme();
 }
-
+ 
 /* ===== RECENT SEARCHES ===== */
 function pushRecent(loc){
   const key = `${loc.name}|${loc.country||''}`;
@@ -946,7 +955,7 @@ function renderRecent(){
   ).join('');
   bar.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>fetchWeatherByCoords(STATE.recent[+ch.dataset.i])));
 }
-
+ 
 /* ===== UI HELPERS ===== */
 function showLoader(b){
   $('loader').classList.toggle('hidden',!b);
@@ -961,3 +970,14 @@ function showError(msg, onRetry){
   if (onRetry) $('retryBtn').addEventListener('click', onRetry);
 }
 function hideError(){ $('errorBox').classList.add('hidden'); }
+ 
+
+
+
+
+
+
+
+
+
+
